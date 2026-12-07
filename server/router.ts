@@ -19,6 +19,7 @@ import {
   updateLogQuantity,
   updateProfile,
 } from './data.js'
+import { readLogMutation } from './log-mutation.js'
 import type { Food } from '../src/foods/types.js'
 import type { UserProfile } from '../src/users/types.js'
 
@@ -128,41 +129,20 @@ export async function handleApi(request: Request): Promise<Response> {
       return json(await statePayload(userId, session.userId, session.role))
     }
 
-    if (path === '/api/logs' && method === 'POST') {
-      const body = (await request.json()) as {
-        foodId?: string
-        quantity?: number
-        date?: string
-        userId?: string
+    if (path === '/api/logs' && (method === 'POST' || method === 'PATCH' || method === 'DELETE')) {
+      const mutation = await readLogMutation(request, method)
+      if (!mutation) return json({ error: 'Invalid log entry fields' }, 400)
+      const userId = targetUserId(session, mutation.userId)
+      if (session.role !== 'admin' && userId !== session.userId) return forbidden()
+
+      if (mutation.method === 'POST') {
+        const { foodId, quantity, date } = mutation
+        return json({ logs: await addOrMergeLog({ userId, foodId, quantity, date }) })
       }
-      const userId = targetUserId(session, body.userId)
-      if (session.role !== 'admin' && userId !== session.userId) return forbidden()
-      if (!body.foodId || !body.date || !body.quantity) return json({ error: 'Missing fields' }, 400)
-      const logs = await addOrMergeLog({
-        userId,
-        foodId: body.foodId,
-        quantity: Number(body.quantity),
-        date: body.date,
-      })
-      return json({ logs })
-    }
-
-    if (path === '/api/logs' && method === 'PATCH') {
-      const body = (await request.json()) as { id?: string; quantity?: number; userId?: string }
-      const userId = targetUserId(session, body.userId)
-      if (session.role !== 'admin' && userId !== session.userId) return forbidden()
-      if (!body.id || body.quantity == null) return json({ error: 'Missing fields' }, 400)
-      const logs = await updateLogQuantity(userId, body.id, Number(body.quantity))
-      return json({ logs })
-    }
-
-    if (path === '/api/logs' && method === 'DELETE') {
-      const body = (await request.json()) as { id?: string; userId?: string }
-      const userId = targetUserId(session, body.userId)
-      if (session.role !== 'admin' && userId !== session.userId) return forbidden()
-      if (!body.id) return json({ error: 'Missing id' }, 400)
-      const logs = await deleteLog(userId, body.id)
-      return json({ logs })
+      if (mutation.method === 'PATCH') {
+        return json({ logs: await updateLogQuantity(userId, mutation.id, mutation.quantity) })
+      }
+      return json({ logs: await deleteLog(userId, mutation.id) })
     }
 
     if (path === '/api/foods' && method === 'POST') {
