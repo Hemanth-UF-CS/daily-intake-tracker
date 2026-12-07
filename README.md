@@ -26,7 +26,7 @@ GitHub: [Hemanth-UF-CS/daily-intake-tracker](https://github.com/Hemanth-UF-CS/da
 ## Quick start
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -38,6 +38,11 @@ npm run preview
 ```
 
 Local API needs the same env vars as production (see `.env.example`). Copy to `.env.local` — never commit PINs.
+
+## Tests
+
+Run `npm test` on Node.js 22 to check log-entry validation with no database connection.
+Run `npm run lint` and `npm run build` for lint, type checking, and the production build.
 
 ## Profiles
 
